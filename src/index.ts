@@ -5,7 +5,7 @@ const CHECK_TIMEOUT_MS = 10_000;
 const RETRY_DELAY_MS = 2_000;
 const PROBES_PER_CHECK = 3;
 
-async function sendToTelegram(msg: string, env: Env) {
+async function sendToTelegram(msg: string, env: Env): Promise<boolean> {
 	const form = new FormData();
 	form.append("text", msg);
 	form.append("chat_id", `${env.TELEGRAM_CHAT_ID}`);
@@ -20,6 +20,7 @@ async function sendToTelegram(msg: string, env: Env) {
 	const response = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/sendMessage`, init);
 	// Cancel the response body to prevent deadlock as we don't need to read it
 	response.body?.cancel();
+	return response.ok;
 }
 
 function sleep(ms: number) {
@@ -99,8 +100,44 @@ async function performHealthChecks(env: Env): Promise<void> {
 	}
 }
 
+const ALERT_MAX_CHARS = 3500;
+
+function sameSecret(given: string, expected: string): boolean {
+	const encoder = new TextEncoder();
+	const a = encoder.encode(given);
+	const b = encoder.encode(expected);
+	return a.byteLength === b.byteLength && crypto.subtle.timingSafeEqual(a, b);
+}
+
+// A host's own monitor reports what no URL shows (disk, workers, queues, a pending reboot): POST /alert?token=…
+// with a Slack-style {"text": "..."} body, relayed to the same Telegram chat as the status changes.
+async function relayAlert(request: Request, env: Env): Promise<Response> {
+	const token = new URL(request.url).searchParams.get("token") ?? "";
+	if (!env.ALERT_TOKEN || !sameSecret(token, env.ALERT_TOKEN)) {
+		return new Response("forbidden\n", { status: 403 });
+	}
+	let text: unknown;
+	try {
+		text = ((await request.json()) as { text?: unknown }).text;
+	} catch {
+		return new Response("expected JSON {\"text\": \"...\"}\n", { status: 400 });
+	}
+	if (typeof text !== "string" || !text.trim()) {
+		return new Response("expected JSON {\"text\": \"...\"}\n", { status: 400 });
+	}
+	const message = text.length > ALERT_MAX_CHARS ? `${text.slice(0, ALERT_MAX_CHARS)}…` : text;
+	const sent = await sendToTelegram(message, env);
+	return sent ? new Response("sent\n") : new Response("Telegram refused the alert\n", { status: 502 });
+}
+
 export default {
 	async fetch(request, env) {
+		if (new URL(request.url).pathname === "/alert") {
+			if (request.method !== "POST") {
+				return new Response("method not allowed\n", { status: 405, headers: { allow: "POST" } });
+			}
+			return relayAlert(request, env);
+		}
 		const now = new Date();
 		const { results: services } = await env.DB.prepare("SELECT * FROM services ORDER BY name").all<ServiceStatus>();
 		const { results: changelog } = await env.DB.prepare(`
