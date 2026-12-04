@@ -2,6 +2,7 @@
 	"compatibility_date": "2025-10-08",
 	"main": "src/index.ts",
 	"name": "cloudflare-worker-status-page",
+	"account_id": "ae99bd243d9a2ab10e9926a1ded1728e",
 	"upload_source_maps": true,
 	"assets": {
 		"directory": "./public"
