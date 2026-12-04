@@ -13,6 +13,8 @@ interface Env extends Cloudflare.Env {
 	TELEGRAM_CHAT_ID: any;
 	TELEGRAM_TOKEN: any;
 	ALERT_TOKEN?: string;
+	STATUS_TITLE?: string;
+	STATUS_SHORT_TITLE?: string;
 }
 
 // Begin runtime types

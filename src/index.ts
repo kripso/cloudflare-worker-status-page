@@ -1,4 +1,4 @@
-import { HISTORY_DAYS, renderStatusPage } from "./renderHtml";
+import { Branding, HISTORY_DAYS, renderManifest, renderStatusPage } from "./renderHtml";
 import { ChangelogEntry, ServiceStatus, toD1DateTime, windowStart } from "./timeline";
 
 const CHECK_TIMEOUT_MS = 10_000;
@@ -130,9 +130,22 @@ async function relayAlert(request: Request, env: Env): Promise<Response> {
 	return sent ? new Response("sent\n") : new Response("Telegram refused the alert\n", { status: 502 });
 }
 
+function branding(env: Env): Branding {
+	return {
+		title: env.STATUS_TITLE ?? "Service Status",
+		shortTitle: env.STATUS_SHORT_TITLE ?? "Status",
+	};
+}
+
 export default {
 	async fetch(request, env) {
-		if (new URL(request.url).pathname === "/alert") {
+		const { pathname } = new URL(request.url);
+		if (pathname === "/manifest.webmanifest") {
+			return new Response(renderManifest(branding(env)), {
+				headers: { "content-type": "application/manifest+json" },
+			});
+		}
+		if (pathname === "/alert") {
 			if (request.method !== "POST") {
 				return new Response("method not allowed\n", { status: 405, headers: { allow: "POST" } });
 			}
@@ -147,7 +160,7 @@ export default {
 			ORDER BY service_id, changed_at ASC, id ASC
 		`).bind(toD1DateTime(windowStart(now, HISTORY_DAYS))).all<ChangelogEntry>();
 
-		return new Response(renderStatusPage(services, changelog, now), {
+		return new Response(renderStatusPage(services, changelog, now, branding(env)), {
 			headers: {
 				"content-type": "text/html; charset=utf-8",
 			},

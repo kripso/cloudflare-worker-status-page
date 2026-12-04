@@ -9,6 +9,12 @@ import {
 } from "./timeline";
 
 export const HISTORY_DAYS = 90;
+
+// Per-deployment names, so one codebase serves several status pages.
+export interface Branding {
+	title: string;
+	shortTitle: string;
+}
 const MOBILE_DAYS = 30;
 // A day with at most this much downtime (5% of a day) counts as a partial outage.
 const PARTIAL_OUTAGE_MAX_DOWN_MS = 72 * 60_000;
@@ -75,7 +81,7 @@ function renderService(service: ServiceStatus, changes: ChangelogEntry[], now: D
 			</li>`;
 }
 
-export function renderStatusPage(services: ServiceStatus[], changelog: ChangelogEntry[], now: Date): string {
+export function renderStatusPage(services: ServiceStatus[], changelog: ChangelogEntry[], now: Date, branding: Branding): string {
 	const down = services.filter(s => s.is_up !== 1);
 	const banner = down.length === 0
 		? `<div class="banner banner-up">All systems operational</div>`
@@ -90,6 +96,9 @@ export function renderStatusPage(services: ServiceStatus[], changelog: Changelog
 		.map(service => renderService(service, changelog.filter(c => c.service_id === service.id), now))
 		.join("");
 
+	const title = escapeHtml(branding.title);
+	const shortTitle = escapeHtml(branding.shortTitle);
+
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -97,10 +106,10 @@ export function renderStatusPage(services: ServiceStatus[], changelog: Changelog
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 	<meta name="theme-color" content="#0f172a" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
-	<meta name="apple-mobile-web-app-title" content="Status" />
+	<meta name="apple-mobile-web-app-title" content="${shortTitle}" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 	<meta http-equiv="refresh" content="60">
-	<title>Service Status</title>
+	<title>${title}</title>
 	<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 	<link rel="manifest" href="/manifest.webmanifest" />
@@ -225,7 +234,7 @@ export function renderStatusPage(services: ServiceStatus[], changelog: Changelog
 </head>
 <body>
 	<main class="container">
-		<h1><img src="/favicon.svg" alt="" />Service Status</h1>
+		<h1><img src="/favicon.svg" alt="" />${title}</h1>
 		${banner}
 		<ul class="services">${serviceRows}
 		</ul>
@@ -293,4 +302,21 @@ export function renderStatusPage(services: ServiceStatus[], changelog: Changelog
 </body>
 </html>
 `;
+}
+
+// Mirrors public/manifest.webmanifest with this deployment's names; served only where
+// wrangler.json routes the manifest to the worker instead of the static asset.
+export function renderManifest(branding: Branding): string {
+	return JSON.stringify({
+		name: branding.title,
+		short_name: branding.shortTitle,
+		start_url: "/",
+		display: "standalone",
+		background_color: "#0f172a",
+		theme_color: "#0f172a",
+		icons: [
+			{ src: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
+			{ src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+		],
+	}, null, "\t") + "\n";
 }
