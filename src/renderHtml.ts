@@ -50,7 +50,7 @@ function renderService(service: ServiceStatus, changes: ChangelogEntry[], now: D
 	const bars = dailyBars(service, changes, now, HISTORY_DAYS);
 	const isUp = service.is_up === 1;
 	const since = parseD1DateTime(service.status_changed_at);
-	const sinceText = since ? ` for ${formatDuration(now.getTime() - since.getTime())}` : "";
+	const sinceText = since ? ` for ${escapeHtml(formatDuration(now.getTime() - since.getTime()))}` : "";
 	const uptime = formatUptime(bars);
 	const mobileUptime = formatUptime(bars.slice(-MOBILE_DAYS));
 	const name = escapeHtml(service.name);
