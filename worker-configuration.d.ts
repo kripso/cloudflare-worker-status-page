@@ -11,10 +11,13 @@ declare namespace Cloudflare {
 }
 interface Env extends Cloudflare.Env {
 	TELEGRAM_CHAT_ID: any;
-	TELEGRAM_TOKEN: any;
+	TELEGRAM_TOKEN?: string;
 	ALERT_TOKEN?: string;
 	STATUS_TITLE?: string;
 	STATUS_SHORT_TITLE?: string;
+	EMAIL?: SendEmail;
+	ALERT_EMAIL_FROM?: string;
+	ALERT_EMAIL_TO?: string;
 }
 
 // Begin runtime types

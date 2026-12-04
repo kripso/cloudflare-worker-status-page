@@ -1,3 +1,4 @@
+import { EmailMessage } from "cloudflare:email";
 import { Branding, HISTORY_DAYS, renderManifest, renderStatusPage } from "./renderHtml";
 import { ChangelogEntry, ServiceStatus, toD1DateTime, windowStart } from "./timeline";
 
@@ -21,6 +22,51 @@ async function sendToTelegram(msg: string, env: Env): Promise<boolean> {
 	// Cancel the response body to prevent deadlock as we don't need to read it
 	response.body?.cancel();
 	return response.ok;
+}
+
+function encodeBase64(text: string): string {
+	let binary = "";
+	for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+	return btoa(binary);
+}
+
+// RFC 2047 encoded word, so names and subjects may hold any characters.
+function encodeHeaderText(text: string): string {
+	return `=?UTF-8?B?${encodeBase64(text)}?=`;
+}
+
+async function sendEmail(subject: string, msg: string, env: Env): Promise<boolean> {
+	const from = env.ALERT_EMAIL_FROM!;
+	const to = env.ALERT_EMAIL_TO!;
+	const raw = [
+		`From: ${encodeHeaderText(branding(env).title)} <${from}>`,
+		`To: <${to}>`,
+		`Subject: ${encodeHeaderText(subject)}`,
+		`Date: ${new Date().toUTCString()}`,
+		`Message-ID: <${crypto.randomUUID()}@${from.split("@")[1]}>`,
+		"MIME-Version: 1.0",
+		"Content-Type: text/plain; charset=utf-8",
+		"Content-Transfer-Encoding: base64",
+		"",
+		encodeBase64(msg).replace(/.{76}/g, "$&\r\n"),
+	].join("\r\n");
+	try {
+		await env.EMAIL!.send(new EmailMessage(from, to, raw));
+		return true;
+	} catch (err) {
+		console.log("Email alert failed", err);
+		return false;
+	}
+}
+
+// Sends to every channel this deployment configures: Telegram when its token is set,
+// email when the EMAIL binding and both addresses are. True if all of them took it.
+async function notify(subject: string, msg: string, env: Env): Promise<boolean> {
+	const sends: Promise<boolean>[] = [];
+	if (env.TELEGRAM_TOKEN) sends.push(sendToTelegram(msg, env));
+	if (env.EMAIL && env.ALERT_EMAIL_FROM && env.ALERT_EMAIL_TO) sends.push(sendEmail(subject, msg, env));
+	if (sends.length === 0) console.log("No alert channel configured; dropped:", subject);
+	return (await Promise.all(sends)).every(Boolean);
 }
 
 function sleep(ms: number) {
@@ -95,7 +141,7 @@ async function performHealthChecks(env: Env): Promise<void> {
 
 			const statusText = nextIsUp ? "UP" : "DOWN";
 			const message = `Service "${service.name}" is now ${statusText}.\nURL: ${service.url}`;
-			await sendToTelegram(message, env);
+			await notify(`${service.name} is ${statusText}`, message, env);
 		}
 	}
 }
@@ -110,7 +156,7 @@ function sameSecret(given: string, expected: string): boolean {
 }
 
 // A host's own monitor reports what no URL shows (disk, workers, queues, a pending reboot): POST /alert?token=…
-// with a Slack-style {"text": "..."} body, relayed to the same Telegram chat as the status changes.
+// with a Slack-style {"text": "..."} body, relayed to the same channels as the status changes.
 async function relayAlert(request: Request, env: Env): Promise<Response> {
 	const token = new URL(request.url).searchParams.get("token") ?? "";
 	if (!env.ALERT_TOKEN || !sameSecret(token, env.ALERT_TOKEN)) {
@@ -126,8 +172,8 @@ async function relayAlert(request: Request, env: Env): Promise<Response> {
 		return new Response("expected JSON {\"text\": \"...\"}\n", { status: 400 });
 	}
 	const message = text.length > ALERT_MAX_CHARS ? `${text.slice(0, ALERT_MAX_CHARS)}…` : text;
-	const sent = await sendToTelegram(message, env);
-	return sent ? new Response("sent\n") : new Response("Telegram refused the alert\n", { status: 502 });
+	const sent = await notify(`${branding(env).shortTitle} alert`, message, env);
+	return sent ? new Response("sent\n") : new Response("An alert channel refused the alert\n", { status: 502 });
 }
 
 function branding(env: Env): Branding {
