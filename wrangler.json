@@ -22,6 +22,37 @@
 			"custom_domain": true
 		}
 	],
+	"env": {
+		"vendy": {
+			"name": "vendy-status-page",
+			"account_id": "8603a0732230626b8b29e1e43197c7ab",
+			"assets": {
+				"directory": "./public",
+				"run_worker_first": ["/manifest.webmanifest"]
+			},
+			"vars": {
+				"STATUS_TITLE": "Vendy Status",
+				"STATUS_SHORT_TITLE": "Vendy",
+				"ALERT_EMAIL_FROM": "status@vendysmarket.com"
+			},
+			"send_email": [
+				{ "name": "EMAIL" }
+			],
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_id": "079fab1f-04f1-4cd9-bdf4-7df3d9eedb36",
+					"database_name": "vendy-status-page"
+				}
+			],
+			"routes": [
+				{
+					"pattern": "status.vendysmarket.com",
+					"custom_domain": true
+				}
+			]
+		}
+	},
 	"observability": {
 		"enabled": false,
 		"head_sampling_rate": 1,
