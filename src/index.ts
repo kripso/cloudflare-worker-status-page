@@ -180,6 +180,7 @@ function branding(env: Env): Branding {
 	return {
 		title: env.STATUS_TITLE ?? "Service Status",
 		shortTitle: env.STATUS_SHORT_TITLE ?? "Status",
+		checkMinutes: Number(env.STATUS_CHECK_MINUTES ?? 10),
 	};
 }
 

@@ -15,6 +15,7 @@ interface Env extends Cloudflare.Env {
 	ALERT_TOKEN?: string;
 	STATUS_TITLE?: string;
 	STATUS_SHORT_TITLE?: string;
+	STATUS_CHECK_MINUTES?: string;
 	EMAIL?: SendEmail;
 	ALERT_EMAIL_FROM?: string;
 	ALERT_EMAIL_TO?: string;

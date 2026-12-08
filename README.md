@@ -53,3 +53,6 @@ One codebase, two deployments from `wrangler.json`:
 | `/alert` relay | on (`ALERT_TOKEN` secret) | off (no `ALERT_TOKEN`) |
 
 `STATUS_TITLE` and `STATUS_SHORT_TITLE` name the page; unset, they default to "Service Status" and "Status".
+
+The health deployment checks every 10 minutes, the Vendy one every 5 (its own `triggers.crons`).
+`STATUS_CHECK_MINUTES` is what the footer says; keep it equal to the cron. Unset, it says 10.

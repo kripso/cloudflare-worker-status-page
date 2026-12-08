@@ -26,6 +26,9 @@
 	"env": {
 		"vendy": {
 			"name": "vendy-status-page",
+			"triggers": {
+				"crons": ["*/5 * * * *"]
+			},
 			"account_id": "8603a0732230626b8b29e1e43197c7ab",
 			"assets": {
 				"directory": "./public",
@@ -34,6 +37,7 @@
 			"vars": {
 				"STATUS_TITLE": "Vendy Status",
 				"STATUS_SHORT_TITLE": "Vendy",
+				"STATUS_CHECK_MINUTES": "5",
 				"ALERT_EMAIL_FROM": "status@vendysmarket.com"
 			},
 			"send_email": [

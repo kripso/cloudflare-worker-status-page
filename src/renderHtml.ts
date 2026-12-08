@@ -14,6 +14,8 @@ export const HISTORY_DAYS = 90;
 export interface Branding {
 	title: string;
 	shortTitle: string;
+	// How often the cron checks, as the footer states it; matches the deployment's triggers.crons.
+	checkMinutes: number;
 }
 const MOBILE_DAYS = 30;
 // A day with at most this much downtime (5% of a day) counts as a partial outage.
@@ -245,7 +247,7 @@ export function renderStatusPage(services: ServiceStatus[], changelog: Changelog
 			<span style="--swatch: var(--none)">No data</span>
 		</div>
 		<footer>
-			Checked every 10 minutes · Days in UTC${lastChecked ? ` · Last check <time datetime="${lastChecked.toISOString()}">${lastChecked.toISOString().slice(0, 16).replace("T", " ")} UTC</time>` : ""}
+			Checked every ${branding.checkMinutes} minutes · Days in UTC${lastChecked ? ` · Last check <time datetime="${lastChecked.toISOString()}">${lastChecked.toISOString().slice(0, 16).replace("T", " ")} UTC</time>` : ""}
 		</footer>
 	</main>
 	<div id="tip" role="tooltip" hidden><strong></strong><span></span></div>
