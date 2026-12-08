@@ -110,6 +110,14 @@ async function checkService(url: string): Promise<boolean> {
 	return successfulProbes > PROBES_PER_CHECK / 2;
 }
 
+// Kept so the page says how often it is checked from the trigger that really runs, whatever triggers.crons holds.
+async function recordSchedule(cron: string, env: Env): Promise<void> {
+	await env.DB.prepare(`
+		INSERT INTO schedule (id, cron, seen_at) VALUES (1, ?, datetime('now'))
+		ON CONFLICT (id) DO UPDATE SET cron = excluded.cron, seen_at = excluded.seen_at
+	`).bind(cron).run();
+}
+
 async function performHealthChecks(env: Env): Promise<void> {
 	const services = await env.DB.prepare("SELECT * FROM services").all<ServiceStatus>();
 	
@@ -180,7 +188,6 @@ function branding(env: Env): Branding {
 	return {
 		title: env.STATUS_TITLE ?? "Service Status",
 		shortTitle: env.STATUS_SHORT_TITLE ?? "Status",
-		checkMinutes: Number(env.STATUS_CHECK_MINUTES ?? 10),
 	};
 }
 
@@ -207,14 +214,16 @@ export default {
 			ORDER BY service_id, changed_at ASC, id ASC
 		`).bind(toD1DateTime(windowStart(now, HISTORY_DAYS))).all<ChangelogEntry>();
 
-		return new Response(renderStatusPage(services, changelog, now, branding(env)), {
+		const checkCron = await env.DB.prepare("SELECT cron FROM schedule WHERE id = 1").first<string>("cron");
+
+		return new Response(renderStatusPage(services, changelog, now, branding(env), checkCron), {
 			headers: {
 				"content-type": "text/html; charset=utf-8",
 			},
 		});
 	},
 
-	async scheduled(event, env, ctx) {
-		ctx.waitUntil(performHealthChecks(env));
+	async scheduled(controller, env, ctx) {
+		ctx.waitUntil(Promise.all([recordSchedule(controller.cron, env), performHealthChecks(env)]));
 	},
 } satisfies ExportedHandler<Env>;

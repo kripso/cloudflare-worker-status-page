@@ -37,7 +37,6 @@
 			"vars": {
 				"STATUS_TITLE": "Vendy Status",
 				"STATUS_SHORT_TITLE": "Vendy",
-				"STATUS_CHECK_MINUTES": "5",
 				"ALERT_EMAIL_FROM": "status@vendysmarket.com"
 			},
 			"send_email": [

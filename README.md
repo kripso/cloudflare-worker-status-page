@@ -46,13 +46,13 @@ One codebase, two deployments from `wrangler.json`:
 
 | | health.kripso-world.com | status.vendysmarket.com |
 |---|---|---|
-| Deploy | `npx wrangler deploy` | `npx wrangler deploy --env vendy` |
+| Deploy (migrations, then the worker) | `npm run deploy` | `npm run deploy:vendy` |
 | Account | own | Vendy's (needs a token for that account: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) |
 | Services | rows in its D1 `services` table | `seeds/vendy.sql`, applied after migrations |
 | Alerts | Telegram (`TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` secrets) | Email via the `EMAIL` send_email binding to the `ALERT_EMAIL_TO` secret, which must be a verified Email Routing destination |
-| `/alert` relay | on (`ALERT_TOKEN` secret) | off (no `ALERT_TOKEN`) |
+| `/alert` relay | on (`ALERT_TOKEN` secret) | on (`ALERT_TOKEN` secret): vendy-prod's monitor posts here |
 
 `STATUS_TITLE` and `STATUS_SHORT_TITLE` name the page; unset, they default to "Service Status" and "Status".
 
-The health deployment checks every 10 minutes, the Vendy one every 5 (its own `triggers.crons`).
-`STATUS_CHECK_MINUTES` is what the footer says; keep it equal to the cron. Unset, it says 10.
+Each deployment's `triggers.crons` sets how often it checks: every 10 minutes for health, every 5 for Vendy.
+The page says so from the cron its last check ran on (D1 `schedule`), so nothing else states the interval.
