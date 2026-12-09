@@ -35,9 +35,14 @@ function encodeHeaderText(text: string): string {
 	return `=?UTF-8?B?${encodeBase64(text)}?=`;
 }
 
-async function sendEmail(subject: string, msg: string, env: Env): Promise<boolean> {
+// ALERT_EMAIL_TO holds one address or several, separated by commas. Each is sent its own message:
+// a send_email binding takes one envelope recipient, and each must be a verified Email Routing destination.
+function alertRecipients(env: Env): string[] {
+	return (env.ALERT_EMAIL_TO ?? "").split(",").map(address => address.trim()).filter(Boolean);
+}
+
+async function sendEmail(subject: string, msg: string, to: string, env: Env): Promise<boolean> {
 	const from = env.ALERT_EMAIL_FROM!;
-	const to = env.ALERT_EMAIL_TO!;
 	const raw = [
 		`From: ${encodeHeaderText(branding(env).title)} <${from}>`,
 		`To: <${to}>`,
@@ -54,17 +59,19 @@ async function sendEmail(subject: string, msg: string, env: Env): Promise<boolea
 		await env.EMAIL!.send(new EmailMessage(from, to, raw));
 		return true;
 	} catch (err) {
-		console.log("Email alert failed", err);
+		console.log(`Email alert to ${to} failed`, err);
 		return false;
 	}
 }
 
 // Sends to every channel this deployment configures: Telegram when its token is set,
-// email when the EMAIL binding and both addresses are. True if all of them took it.
+// email to each ALERT_EMAIL_TO address when the EMAIL binding and the sender are. True if all of them took it.
 async function notify(subject: string, msg: string, env: Env): Promise<boolean> {
 	const sends: Promise<boolean>[] = [];
 	if (env.TELEGRAM_TOKEN) sends.push(sendToTelegram(msg, env));
-	if (env.EMAIL && env.ALERT_EMAIL_FROM && env.ALERT_EMAIL_TO) sends.push(sendEmail(subject, msg, env));
+	if (env.EMAIL && env.ALERT_EMAIL_FROM) {
+		for (const to of alertRecipients(env)) sends.push(sendEmail(subject, msg, to, env));
+	}
 	if (sends.length === 0) console.log("No alert channel configured; dropped:", subject);
 	return (await Promise.all(sends)).every(Boolean);
 }

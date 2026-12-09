@@ -49,7 +49,7 @@ One codebase, two deployments from `wrangler.json`:
 | Deploy (migrations, then the worker) | `npm run deploy` | `npm run deploy:vendy` |
 | Account | own | Vendy's (needs a token for that account: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) |
 | Services | rows in its D1 `services` table | `seeds/vendy.sql`, applied after migrations |
-| Alerts | Telegram (`TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` secrets) | Email via the `EMAIL` send_email binding to the `ALERT_EMAIL_TO` secret, which must be a verified Email Routing destination |
+| Alerts | Telegram (`TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` secrets) | Email via the `EMAIL` send_email binding to each address in the `ALERT_EMAIL_TO` secret (comma-separated), each a verified Email Routing destination |
 | `/alert` relay | on (`ALERT_TOKEN` secret) | on (`ALERT_TOKEN` secret): vendy-prod's monitor posts here |
 
 `STATUS_TITLE` and `STATUS_SHORT_TITLE` name the page; unset, they default to "Service Status" and "Status".
