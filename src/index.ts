@@ -233,15 +233,4 @@ export default {
 	async scheduled(controller, env, ctx) {
 		ctx.waitUntil(Promise.all([recordSchedule(controller.cron, env), performHealthChecks(env)]));
 	},
-
-	// Mail an Email Routing rule sends to this worker (Vendy's kontakt@) reaches the same people as the alerts:
-	// a rule forwards to one address only. Bounced back to the sender only when nobody could be reached.
-	async email(message, env) {
-		const recipients = alertRecipients(env);
-		const results = await Promise.allSettled(recipients.map(to => message.forward(to)));
-		results.forEach((result, i) => {
-			if (result.status === "rejected") console.log(`Forwarding mail for ${message.to} to ${recipients[i]} failed`, result.reason);
-		});
-		if (!results.some(result => result.status === "fulfilled")) message.setReject("This address cannot take mail right now");
-	},
 } satisfies ExportedHandler<Env>;
